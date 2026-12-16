@@ -66,6 +66,9 @@ func _ready() -> void:
 	ui.end_deployment_requested.connect(end_deployment)
 	ui.build_requested.connect(open_build)
 	ui.run_analysis_requested.connect(open_run_analysis)
+	ui.pull_memory.connect(func():
+		if state == State.PLAYING:
+			input_router.pull_requested = true)
 	ui.dash.connect(func():
 		if state == State.PLAYING:
 			input_router.dash_requested = true)
@@ -160,6 +163,7 @@ func start_run() -> void:
 		if critical:
 			audio.play("hit"))
 	player.health.depleted.connect(func(): finish_run(false))
+	ui.update_pull(pickups)
 	ui.update_hud(player, progress, combat)
 	ui.hide_panel()
 	ui.set_hud(true)
@@ -174,6 +178,13 @@ func _physics_process(delta: float) -> void:
 	combat.effects_enabled = save.data["settings"]["flashes"]
 	combat.effects.flashes = save.data["settings"]["flashes"]
 	combat.effects.quality = int(save.data["settings"]["quality"])
+	if input_router.pull_requested:
+		input_router.pull_requested = false
+		if pickups.pull(player.position, player.magnet) > 0:
+			audio.play("ui", "UI")
+			if combat.effects.flashes:
+				combat.effects.emit_fx("ring", player.position, player.position, Color("72bcff"), PickupSystem.PULL_RADIUS)
+			ui.memory_refresh = 0.0
 	var before_move := player.position
 	var movement := input_router.movement_for_tick(player.dash_cooldown <= delta)
 	if player.tick(delta, movement, input_router.dash_requested):
@@ -226,6 +237,7 @@ func _process(delta: float) -> void:
 		camera.size = maxf(29.0, aspect * 16.0)
 		if state == State.PLAYING:
 			ui.update_hud(player, progress, combat)
+			ui.update_pull(pickups)
 		ui.update_memory(delta, pickups, player, state == State.PLAYING)
 		if state == State.PLAYING and save.data["settings"]["performance_stats"]:
 			_sample_performance(Time.get_ticks_msec(), Engine.get_frames_per_second())

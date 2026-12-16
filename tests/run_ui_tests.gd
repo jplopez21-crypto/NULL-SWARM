@@ -22,7 +22,11 @@ func inspect(game: Node3D, stage: String, size: Vector2i) -> void:
 	await settle()
 	var bounds: Rect2 = game.ui.root.get_global_rect().grow(1.0)
 	check(root.size == size, "%s %s: requested window size applied" % [size, stage])
+	if game.ui.pull_button.is_visible_in_tree():
+		check(not game.ui.pull_button.get_global_rect().intersects(game.ui.dash_button.get_global_rect()), "separate mobile action targets")
 	if game.ui.boss_cue_label.is_visible_in_tree():
+		check(not game.ui.weapons_label.visible and not game.ui.adaptation_label.visible and not game.ui.corruption_label.visible, "secondary HUD rows clear during boss fights")
+		check(game.ui.boss_cue_label.get_global_rect().end.y < game.ui.root.size.y * 0.4, "boss attack cue stays above the central play area")
 		check(bounds.encloses(game.ui.boss_cue_label.get_global_rect()), "%s %s: boss cue fits viewport" % [size, stage])
 	if game.ui.perf_label.is_visible_in_tree():
 		check(bounds.encloses(game.ui.perf_label.get_global_rect()), "%s %s: performance stats fit viewport" % [size, stage])

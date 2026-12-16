@@ -10,6 +10,7 @@ signal end_deployment_requested
 signal build_requested
 signal run_analysis_requested
 signal dash
+signal pull_memory
 signal upgrade_selected(id: String)
 signal corruption_requested
 signal corruption_return
@@ -61,6 +62,8 @@ var perf_next_sample_ms: int = 0
 var hint_label: Label
 var dash_gauge: ProgressBar
 var defense_label: Label
+var pull_button: TOUCH_ACTION
+var pull_gauge: ProgressBar
 var dash_button: TouchDashButton
 var pause_button: TOUCH_ACTION
 var world_camera: Camera3D
@@ -303,6 +306,24 @@ func _build_hud() -> void:
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(left)
+	pull_button = TOUCH_ACTION.new()
+	pull_button.custom_minimum_size = Vector2(164, 95)
+	pull_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	pull_button.focus_mode = Control.FOCUS_NONE
+	pull_button.add_theme_font_size_override("font_size", 17)
+	pull_button.add_theme_color_override("font_color", Color("9bd7ff"))
+	pull_button.pressed.connect(func():
+		if pull_button.input_enabled:
+			pull_memory.emit())
+	bottom.add_child(pull_button)
+	pull_gauge = _bar(pull_button, Color("64b7ff"), 4)
+	pull_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pull_gauge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	pull_gauge.offset_left = 16
+	pull_gauge.offset_right = -16
+	pull_gauge.offset_top = -12
+	pull_gauge.offset_bottom = -8
+	bottom.add_theme_constant_override("separation", 14)
 	dash_button = TouchDashButton.new()
 	dash_button.text = "DASH  /  READY"
 	dash_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
@@ -325,6 +346,7 @@ func _panel() -> VBoxContainer:
 	# Keep combat readouts and touch controls out of modal content, including
 	# during its fade-in. Preserve their state for the eventual return to play.
 	column.hide()
+	pull_button.input_enabled = false
 	dash_button.input_enabled = false
 	pause_button.input_enabled = false
 	if screen != null:
@@ -368,11 +390,12 @@ func show_menu(data: Dictionary) -> void:
 	button_at(actions, "SETTINGS", func(): show_settings(data["settings"], func(): show_menu(data)))
 	button_at(actions, "PROGRESS BACKUP", func(): backup_requested.emit())
 	label_at(box, "BEST  %s     /     DEPLOYMENTS  %d     /     VICTORIES  %d" % [clock(float(data["best_time"])), data["runs"], data["wins"]], 15, CYAN)
-	label_at(box, "BUILD 0.6  •  SWARM ANALYSIS STARTS AT 02:00", 13, MUTED)
+	label_at(box, "BUILD 0.6.1  •  SWARM ANALYSIS STARTS AT 02:00", 13, MUTED)
 	play.grab_focus()
 
 func set_hud(value: bool) -> void:
 	if not value:
+		pull_button.input_enabled = false
 		dash_button.input_enabled = false
 		pause_button.input_enabled = false
 	hud_visible = value
@@ -384,6 +407,7 @@ func set_hud(value: bool) -> void:
 	joystick_canvas.queue_redraw()
 
 func hide_panel() -> void:
+	pull_button.input_enabled = true
 	dash_button.input_enabled = true
 	pause_button.input_enabled = true
 	if screen != null:
@@ -773,6 +797,16 @@ static func boss_bearing(offset: Vector3) -> String:
 	var sector := posmod(roundi(flat.angle() / (PI / 4.0)), 8)
 	return "%s %dm" % [["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"][sector], ceili(flat.length())]
 
+func update_pull(pickups: PickupSystem) -> void:
+	var left := pickups.pull_remaining
+	var detail := "16 m" if OS.has_feature("mobile") else "R / Y   16 m"
+	if left > 0.0:
+		detail = "%ds" % ceili(left)
+	elif pickups.pull_empty_hint > 0.0:
+		detail = "NO TARGET"
+	pull_button.text = "XP PULL\n" + detail
+	pull_gauge.value = 100.0 * (1.0 - left / PickupSystem.PULL_COOLDOWN)
+
 func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWorld) -> void:
 	var critical: bool = player.health.current <= player.health.maximum * CRITICAL_HULL_FRACTION
 	health_label.text = "%s / %d HP + %d SHIELD" % ["HULL CRITICAL" if critical else operative_title, ceili(player.health.current), ceili(player.health.shield)]
@@ -793,6 +827,11 @@ func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWor
 	weapons_label.text = "   /   ".join(names) + "    [%d/4]" % progress.equipped()
 	var boss: SwarmEnemy = combat.encounters.boss if combat.encounters.boss != null and combat.encounters.boss.active else combat.encounters.mini
 	var boss_active := boss != null and boss.active
+	# Give attack warnings priority over persistent loadout details.
+	weapons_label.visible = not boss_active
+	adaptation_label.visible = not boss_active
+	corruption_label.visible = not boss_active
+	corruption_bar.visible = not boss_active
 	boss_bar.visible = boss_active
 	boss_label.visible = boss_active
 	boss_cue_label.visible = boss_active
@@ -819,16 +858,17 @@ func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWor
 	corruption_label.text = combat.corruption.status()
 	corruption_bar.value = 100.0 * combat.corruption.accepted.size() / CorruptionProtocol.MAX_LINKS
 	var time := combat.director.elapsed
-	hint_label.visible = time < 22.0
+	hint_label.visible = time < 22.0 and not boss_active
 	if time < 10.0:
 		hint_label.text = "DRAG LEFT SIDE TO MOVE     TAP DASH TO EVADE" if OS.has_feature("mobile") else "MOVE: WASD / LEFT STICK     DASH: SPACE / A"
 	else:
-		hint_label.text = "COLLECT MEMORY CRYSTALS TO UPGRADE // FOLLOW THE CYAN ARROW"
+		hint_label.text = "COLLECT MEMORY CRYSTALS TO UPGRADE // XP PULL DRAWS THEM IN FROM 16 m"
 	notices.text = "STRIKER SIGNALS DETECTED • ORANGE LANES WARN OF CHARGES" if time > 22.0 and time < 29.0 else ("SENTRY SIGNALS DETECTED • AVOID VIOLET FIRING LANES" if time > 62.0 and time < 70.0 else "")
 	if time >= SpawnDirector.DURATION and combat.encounters.boss != null and combat.encounters.boss.active:
 		notices.text = "EXTRACTION LOCKED  //  DESTROY THE ARCHITECT"
 	elif combat.encounters.boss_defeated and time < SpawnDirector.DURATION:
 		notices.text = "CORE SECURED  //  SURVIVE UNTIL 10:00"
+	notices.visible = not notices.text.is_empty()
 	if perf_label.visible and Time.get_ticks_msec() >= perf_next_sample_ms:
 		perf_next_sample_ms = Time.get_ticks_msec() + 250
 		var fps := Engine.get_frames_per_second()
@@ -844,6 +884,7 @@ func set_performance_stats(enabled: bool) -> void:
 func _update_overclock(combat: CombatWorld) -> void:
 	var powered: bool = combat.overclock > 0.0
 	var chaining: bool = combat.streak > 0 and combat.streak_time > 0.0
+	surge_label.visible = powered or chaining
 	surge_gauge.visible = powered or chaining
 	if not surge_gauge.visible:
 		surge_label.text = ""

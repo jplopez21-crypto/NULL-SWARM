@@ -64,8 +64,9 @@ func _pacing_sample(game: Node3D) -> Dictionary:
 		"position": [snappedf(game.player.position.x, 0.01), snappedf(game.player.position.z, 0.01)],
 		"speed": game.player.effective_speed(), "magnet": game.player.magnet, "kills": game.combat.kills}
 
-func simulate(seed_value: int, profile: String, kit: String, duration: float = MAX_SECONDS, pickup_mode: String = "local", bot_policy: String = "cautious", link_policy: String = "clean", trace_pacing: bool = false, diagnostics: bool = false, trace_route: bool = false) -> Dictionary:
+func simulate(seed_value: int, profile: String, kit: String, duration: float = MAX_SECONDS, pickup_mode: String = "local", bot_policy: String = "cautious", link_policy: String = "clean", trace_pacing: bool = false, diagnostics: bool = false, trace_route: bool = false, use_pull: bool = false) -> Dictionary:
 	var starting_failures: int = failures.size()
+	var pulls := 0
 	var game := _game(seed_value, kit, pickup_mode)
 	if diagnostics:
 		game.change_setting("performance_stats", true)
@@ -102,8 +103,14 @@ func simulate(seed_value: int, profile: String, kit: String, duration: float = M
 		bot.tick(game, DT)
 		if trace_route:
 			route.begin_step(game.player.position, game.input_router.stick, game.input_router.dash_requested, game.player.dash_cooldown, game.state == game.State.PLAYING)
+		# Opt-in comparison only. Press the actual action at most once a second.
+		var requested: bool = use_pull and steps % 60 == 0 and game.state == game.State.PLAYING and game.pickups.pull_remaining <= 0.0
+		if requested:
+			game.input_router.pull_requested = true
 		var start := Time.get_ticks_usec()
 		game._physics_process(DT)
+		if requested and game.pickups.pull_remaining > 0.0:
+			pulls += 1
 		if trace_route:
 			route.end_step(game.player.position, game.player.dash_cooldown, DT)
 		if diagnostics:
@@ -166,6 +173,9 @@ func simulate(seed_value: int, profile: String, kit: String, duration: float = M
 		"corruption": game.combat.corruption.accepted.duplicate(), "link_policy": link_policy,
 		"banked_salvage": int(game.save.data["ledger"].get("awarded", 0)), "upgrade_choices": bot.choices, "minute_snapshots": snapshots,
 		"simulation_step_p95_ms": QAReport.percentile(samples, 0.95), "wall_seconds": (Time.get_ticks_usec() - wall_start) / 1000000.0}
+	if use_pull:
+		result["pull_activations"] = pulls
+		_check(pulls > 0 and pulls <= 1 + floori(game.combat.director.elapsed / PickupSystem.PULL_COOLDOWN), "pull activation count outside cooldown bounds")
 	if kit == "engineer":
 		result["field_sentry"] = {"activations": game.combat.sentry.activations, "shots": game.combat.sentry.shots}
 	if bot_policy == "detour":
@@ -200,6 +210,19 @@ func fingerprint(result: Dictionary) -> String:
 	return JSON.stringify(clean).sha256_text()
 
 func run() -> void:
+	if "--pull-comparison" in OS.get_cmdline_user_args():
+		var comparison := QAReport.metadata("XP Pull paired playtests")
+		var runs: Array[Dictionary] = []
+		for profile in ["arcstorm", "kinetic"]:
+			for seed_value in [101, 202]:
+				for enabled in [false, true]:
+					var result := await simulate(seed_value, profile, "vanguard", MAX_SECONDS, "local", "cautious", "clean", false, false, false, enabled)
+					runs.append(result)
+					print("PULL_CASE ", profile, " ", seed_value, " pulls=", result.get("pull_activations", 0), " gap=", result["longest_upgrade_gap_seconds"], " outcome=", result["outcome"])
+		comparison.merge({"cases": runs, "failures": failures, "limits": "Four matched pairs using known seeds. Collection changes ranks and later combat. No human balance or phone performance inference."})
+		QAReport.write("res://builds/qa/pull-comparison.json", comparison)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--diagnostics-parity" in OS.get_cmdline_user_args():
 		var baseline: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/diagnostic-baseline.json"))
 		var disabled: Dictionary = await simulate(909, "halo", "vanguard", 180.0)

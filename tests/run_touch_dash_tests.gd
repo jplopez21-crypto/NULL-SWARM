@@ -125,6 +125,60 @@ func run() -> void:
 		await settle()
 		check(game.state == game.State.PLAYING and game.ui.dash_button.input_enabled, "real upgrade selection re-enables combat dash: %s" % size)
 
+		game.start_run()
+		await settle()
+		var pull: Vector2 = game.ui.pull_button.get_global_rect().get_center()
+		check(pull.x > game.ui.root.size.x * 0.45 and not game.ui.pull_button.get_global_rect().intersects(game.ui.dash_button.get_global_rect()), "XP Pull stays clear of steering and dash")
+		touch(0, true, origin)
+		drag(0, held)
+		touch(1, true, pull)
+		touch(1, false, pull)
+		game._physics_process(0.01)
+		game._process(0.01)
+		check(game.ui.pull_button.text.contains("NO TARGET") and game.pickups.pull_remaining == 0.0, "empty pull preserves charge")
+		game.pickups.drop(game.player.position + Vector3(16,0,0), 12)
+		game.pickups.drop(game.player.position + Vector3(-16.1,0,0), 7)
+		game.pickups.drop(game.player.position + Vector3(0,0,8), 10)
+		touch(1, true, pull)
+		check(game.input_router.pull_requested and not game.input_router.dash_requested and game.input_router.movement() == Vector2.RIGHT, "second thumb can pull while steering")
+		game._physics_process(0.01)
+		game._process(0.01)
+		touch(1, false, pull)
+		touch(0, false, held)
+		var packets: Array = game.pickups.items
+		check(packets[0]["attract"] and not packets[1]["attract"] and packets[2]["attract"], "16m is inclusive, farther packets stay on deck")
+		check(game.progress.xp == 0 and game.ui.pull_button.text.contains("45s") and not game.input_router.pull_requested, "no instant grant or double activation")
+		var left: float = game.pickups.pull_remaining
+		game.pause_run()
+		touch(2, true, pull)
+		touch(2, false, pull)
+		game._physics_process(2.0)
+		check(left == game.pickups.pull_remaining and not game.input_router.pull_requested, "pause freezes recharge and blocks hidden button")
+		game.resume_run()
+		game.pickups.drop(game.player.position + Vector3(0,0,-9), 3)
+		check(game.pickups.pull(game.player.position, game.player.magnet) == 0 and not packets.back()["attract"], "cooldown blocks newly dropped memory")
+		for frame in range(90):
+			game._physics_process(1.0 / 60.0)
+			if game.state == game.State.UPGRADING:
+				game.select_upgrade(game.offered[0])
+		check(game.pickups.total_collected == 22 and game.progress.level == 2 and game.progress.xp == 4 and game.pickups.outstanding_xp() == 10, "pulled XP arrives once through the real upgrade loop")
+		game.start_run()
+		check(game.pickups.pull_remaining == 0 and not game.input_router.pull_requested, "redeployment clears recharge and pending input")
+		for event in [InputEventKey.new(), InputEventJoypadButton.new()]:
+			if event is InputEventKey:
+				event.physical_keycode = KEY_R
+			else:
+				event.button_index = JOY_BUTTON_Y
+			event.pressed = true
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+			check(game.input_router.pull_requested, "keyboard and gamepad both request XP Pull")
+			game.input_router.reset()
+			var release: InputEvent = event.duplicate()
+			release.pressed = false
+			Input.parse_input_event(release)
+			Input.flush_buffered_events()
+
 	# Desktop mouse, keyboard and controller retain their existing input paths.
 	var point: Vector2 = game.ui.dash_button.get_global_rect().get_center()
 	var count: int = signals_seen
