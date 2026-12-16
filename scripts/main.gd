@@ -161,7 +161,8 @@ func _physics_process(delta: float) -> void:
 	combat.effects.flashes = save.data["settings"]["flashes"]
 	combat.effects.quality = int(save.data["settings"]["quality"])
 	var before_move := player.position
-	if player.tick(delta, input_router.movement(), input_router.dash_requested):
+	var movement := input_router.movement_for_tick(player.dash_cooldown <= delta)
+	if player.tick(delta, movement, input_router.dash_requested):
 		audio.play("dash")
 		if combat.sentry.deploy(before_move):
 			audio.play("sentry")

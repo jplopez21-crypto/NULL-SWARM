@@ -51,6 +51,35 @@ func run() -> void:
 	check(router.dash_requested and router.touch_id == -1, "joystick release preserves a same-frame independent dash")
 	router.reset()
 	check(not router.dash_requested, "explicit state reset still discards pending dash")
+	touch.pressed = true
+	touch.canceled = true
+	router.handle(touch, Vector2(1280, 720))
+	check(router.touch_id == -1, "a canceled down event cannot claim the stick")
+	touch.canceled = false
+	router.handle(touch, Vector2(1280, 720))
+	drag.position = touch.position + Vector2(3, 2)
+	router.handle(drag, Vector2(1280, 720))
+	check(router.movement() == Vector2.ZERO, "thumb jitter near neutral does not move the player")
+	drag.position = touch.position + Vector2(300, 0)
+	router.handle(drag, Vector2(1280, 720))
+	check(router.movement() == Vector2.RIGHT and router.origin == drag.position - Vector2(75, 0), "long swipe carries stick origin along")
+	drag.position.x -= 150
+	router.handle(drag, Vector2(1280, 720))
+	check(router.movement() == Vector2.LEFT, "reverse after overtravel without dragging back across the screen")
+	touch.canceled = true
+	router.handle(touch, Vector2(1280, 720))
+	check(router.touch_id == -1 and router.movement() == Vector2.ZERO, "cancellation releases a held stick even with pressed set")
+	touch.canceled = false
+	for ready in [true, false]:
+		touch.pressed = true
+		router.handle(touch, Vector2(1280, 720))
+		router.handle(drag, Vector2(1280, 720))
+		touch.pressed = false
+		router.handle(touch, Vector2(1280, 720))
+		router.dash_requested = true
+		check(router.movement_for_tick(ready) == (Vector2.RIGHT if ready else Vector2.ZERO), "only a ready dash consumes a just-released heading")
+		check(router.movement_for_tick(true) == Vector2.ZERO, "released heading is single-use")
+		router.reset()
 	player.position = Vector3(46.9, 0, 46.9)
 	player.tick(0.1, Vector2.ONE.normalized(), false)
 	check(player.position.x <= 47 and player.position.z <= 47, "movement clamps to arena boundary")

@@ -87,11 +87,12 @@ func run() -> void:
 
 		count = signals_seen
 		touch(2, true, origin)
-		drag(2, held)
+		drag(2, origin + Vector2.UP * 75)
 		touch(3, true, point)
-		touch(2, false, held)
+		touch(2, false, origin + Vector2.UP * 75)
 		check(game.input_router.dash_requested and game.input_router.movement() == Vector2.ZERO, "same-frame joystick release preserves independent dash request: %s" % size)
 		game._physics_process(0.01)
+		check(game.player.direction == Vector3.FORWARD, "same-tick flick and release dashes along the new heading: %s" % size)
 		check(game.player.dash_cooldown > 0, "preserved release-race request is accepted by real physics: %s" % size)
 		touch(3, false, point, true)
 		check(game.ui.dash_button.touch_id == -1 and signals_seen == count + 1, "canceled owning touch clears hold without another activation: %s" % size)
