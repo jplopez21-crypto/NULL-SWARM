@@ -1,11 +1,11 @@
 # NULL//SWARM
 
-An offline sci-fi survival roguelite for Android, implemented in Godot 4.6.3 / typed GDScript. Corruption Protocol pass (0.5); development art and generated audio are not final commercial assets.
+An offline sci-fi survival roguelite for Android, implemented in Godot 4.6.3 / typed GDScript. Development build 0.6 includes floating touch steering, directional dashes, boss guidance and Android render scaling. Art and audio are still in development.
 
 Open `project.godot` in Godot 4.6.3 and press F6 on `scenes/main.tscn` or F5. Deploy VANGUARD, survive ten minutes and destroy The Architect, collect blue memory shards, and select upgrades. Weapons target automatically.
 
-- Move: WASD/arrows, controller left stick, or touch the left side and drag.
-- Dash: Space, controller A, or the onscreen button.
+- Move: WASD/arrows, controller left stick, or drag on the left side. Long swipes move the stick base with your thumb.
+- Dash: Space, controller A, or tap the onscreen button while steering.
 - Pause: Escape, controller Start, or onscreen Pause.
 - **Pause → End Deployment** opens banked results; **Run Analysis** shows actual damage channels and shares, loadout and corruption. Drone Systems combines Hive/sentry fire; support effects are not scored. Back returns to the same results.
 - Build guide: **Pause → Build // Mutations** shows current weapons, ranks and slot-aware evolution paths while combat is paused. See [guide](docs/BUILD_GUIDE.md).
@@ -25,17 +25,21 @@ Use writable `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, and `XDG_CACHE_HOME` locations 
 
 ## Android debug build
 
-Install matching Godot 4.6.3 export templates, Java 21 and Android SDK platform-tools, platform 35 and build-tools 35.0.1. Set Android SDK, Java SDK and debug keystore paths in Godot Editor Settings → Export → Android. Export with:
+[Get the 0.6 ARM64 APK archive](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49687924958/artifacts/16948189865) from GitHub Actions. Sign in and extract `android/null-swarm-development-debug.apk`. It installs as **NULL SWARM Development** (`com.nullswarm.game.development`). Each CI run uses a fresh debug key. Before replacing an existing Development install, export and save a **Progress Backup** code outside the app. Earlier Corruption installs have separate storage.
+
+Select **Settings → 3D + Effect Quality** on Android. Medium targets 900 lines, Low targets 720 and High uses native resolution. The HUD stays at display resolution. The 60 FPS cap is a target. Physical Galaxy S23 Ultra frame times and thermals still need measurement.
+
+The [build workflow](.github/workflows/build.yml) is the reproducible development export. Use a clean checkout with the matching Godot 4.6.3 export templates, JDK 21, Android SDK platform-tools, platforms 35 and 36, build-tools 35.0.1 and 36.1.0 and a local debug keystore. Configure Godot's Java, SDK and keystore paths. The development configuration edits the disposable copy's export preset.
 
 ```sh
-mkdir -p builds/android
-godot --headless --export-debug Android builds/android/null-swarm-corruption-0.5-debug.apk
-adb install -r builds/android/null-swarm-corruption-0.5-debug.apk
+godot --headless --editor --import --quit
+python3 tools/configure_development_export.py
+python3 tools/android_surface/prepare_development.py --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" --output builds/qa/android-surface
+python3 tools/export_android_debug.py --output builds/android/null-swarm-development-debug.apk --report-dir builds/qa/export-primary
+python3 tools/android_surface/verify_development_apk.py builds/android/null-swarm-development-debug.apk --receipt builds/qa/android-surface/surface-build.json --abi arm64-v8a --output builds/qa/android-surface/apk-export.json
+"$ANDROID_HOME/build-tools/35.0.1/apksigner" verify builds/android/null-swarm-development-debug.apk
+python3 tools/run_export_smoke.py builds/android/null-swarm-development-debug.apk
 ```
-
-The current GitHub Actions workflow configures the development identity, installs dependencies, imports resources, tests, renders staged captures, exports, verifies APK signing and uploads `null-swarm-development-apk`. [Get the current verified development APK ZIP](TEST_RESULTS.md) (sign into GitHub and extract `android/null-swarm-development-debug.apk`). It installs as **NULL SWARM Development** (`com.nullswarm.game.development`). Exact executed revision, test results and limits: [TEST_RESULTS.md](TEST_RESULTS.md). Physical-device performance and human balance remain unverified.
-
-The local export command above retains the earlier **NULL SWARM Corruption** identity (`com.nullswarm.game.corruption`). CI development builds install separately. Debug keys are ephemeral per CI run; preserve existing installations/saves, and configure persistent signing before relying on cross-run in-place updates. See [Foundry notes](docs/FOUNDRY.md) and [combat slice notes](docs/COMBAT_SLICE.md) for weapons, mutations and playtest goals.
 
 The Android Release preset targets AAB through Godot's Gradle build. Install the matching Android build template and configure protected signing credentials before release export. No release credentials or live billing are included. Windows Desktop is an additional export preset; its export has not been tested.
 
