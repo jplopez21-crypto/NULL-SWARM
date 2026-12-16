@@ -14,6 +14,7 @@ var velocity: Vector3
 var cooldown: float = 0.0
 var windup: float = 0.0
 var charging: float = 0.0
+var lane_pace := -1.0
 var flash: float = 0.0
 var effects_enabled: bool = true
 var body: Node3D
@@ -122,12 +123,15 @@ func think(player: Vector3) -> void:
 func tick(delta: float) -> Vector3:
 	exposed_time = maxf(0.0, exposed_time - delta)
 	cooldown -= delta
-	flash = maxf(0.0, flash - delta)
-	var recoil: float = clampf(flash / 0.08, 0.0, 1.0) if effects_enabled else 0.0
-	body.scale = Vector3(1.0 + recoil * 0.22, 1.0 - recoil * 0.18, 1.0 + recoil * 0.22) * visual_scale
-	body.position.y = recoil * 0.10 * visual_scale
+	# Avoid dirtying two child transforms on every idle enemy every tick.
+	if flash > 0.0:
+		flash = maxf(0.0, flash - delta)
+		var recoil: float = clampf(flash / 0.08, 0.0, 1.0) if effects_enabled else 0.0
+		body.scale = Vector3(1.0 + recoil * 0.22, 1.0 - recoil * 0.18, 1.0 + recoil * 0.22) * visual_scale
+		body.position.y = recoil * 0.10 * visual_scale
 	var shot := Vector3.ZERO
-	if definition.behavior == 1:
+	if definition.behavior == 1 and movement_multiplier != lane_pace:
+		lane_pace = movement_multiplier
 		var reach: float = 15.0 * 0.55 * movement_multiplier
 		telegraph.scale.z = reach / 7.0
 		telegraph.position.z = -reach * 0.5

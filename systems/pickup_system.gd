@@ -57,12 +57,13 @@ func _present(mesh: MeshInstance3D, xp: int) -> void:
 
 func tick(delta: float, player: SwarmPlayer) -> int:
 	var earned: int = 0
+	var target := player.position + Vector3(0, 0.35, 0)
+	var magnet_squared := player.magnet * player.magnet
 	for i in range(items.size() - 1, -1, -1):
 		var item: Dictionary = items[i]
 		var mesh: MeshInstance3D = item["mesh"]
-		var target := player.position + Vector3(0, 0.35, 0)
 		var distance_before_moving := mesh.position.distance_squared_to(target)
-		if distance_before_moving < player.magnet * player.magnet:
+		if distance_before_moving < magnet_squared:
 			item["attract"] = true
 		if item["attract"]:
 			mesh.position = mesh.position.move_toward(target, delta * 15.0)

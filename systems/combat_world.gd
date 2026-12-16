@@ -119,6 +119,9 @@ func tick(delta: float, player: SwarmPlayer) -> bool:
 	overclock = maxf(0.0, overclock - delta)
 	effects.tick(delta)
 	encounters.tick(delta, self, player)
+	if player.health.current <= 0.0:
+		# Lethal area impacts settle results synchronously. No posthumous kills.
+		return false
 	adaptation.tick(delta, player.position, damage_by_weapon, encounters.allows_adaptation(director.elapsed))
 	var spawn_count := director.tick(delta)
 	for i in range(spawn_count):
@@ -174,6 +177,10 @@ func tick(delta: float, player: SwarmPlayer) -> bool:
 	if profile_enabled:
 		phase_start = _profile_phase("arsenal_and_sentry", phase_start)
 	active_projectiles = 0
+	# The Architect's 2.6 m hit radius exceeds the ordinary 2 m search.
+	# Cover both ends of the sweep before the exact segment test.
+	var hull := EncounterDirector.ARCHITECT_RADIUS if encounters.boss != null and encounters.boss.active else 1.5
+	var sweep_radius := maxf(2.0, hull + 0.2 + weapon.definition.projectile_speed * delta * 0.5)
 	for shot in projectiles:
 		if not shot.active:
 			continue
@@ -182,7 +189,7 @@ func tick(delta: float, player: SwarmPlayer) -> bool:
 		if not shot.active:
 			continue
 		var midpoint := (shot.previous + shot.position) * 0.5
-		for enemy in grid.query(midpoint, 2.0):
+		for enemy in grid.query(midpoint, sweep_radius):
 			if shot.struck.has(enemy.index):
 				continue
 			var closest := Geometry3D.get_closest_point_to_segment(enemy.position, shot.previous, shot.position)

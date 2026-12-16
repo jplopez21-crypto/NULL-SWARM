@@ -403,6 +403,10 @@ func run() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.save.path = "user://scene_test_progress.json"
+	check(game.render_scale(1440, 1) == 0.625 and game.render_scale(1440, 0) == 0.5, "QHD medium and low render at 900 and 720 lines")
+	check(game.render_scale(1440, 2) == 1 and game.render_scale(720, 1) == 1 and game.render_scale(0, 0) == 1, "high stays native and small or unknown surfaces never upscale")
+	check(GameUI.boss_bearing(Vector3(0, 0, -18)) == "↑ 18m" and GameUI.boss_bearing(Vector3(3, 0, 4)) == "↘ 5m", "compass points toward boss in projected arena axes")
+	check(GameUI.boss_bearing(Vector3.ZERO) == "CONTACT", "contact avoids a false heading")
 	game.save.data = SaveStore.defaults()
 	game.set_process(false)
 	game.set_physics_process(false)
@@ -853,9 +857,38 @@ func run() -> void:
 	game.player.health.invulnerable = 1.0
 	game._physics_process(1.0 / 60.0)
 	check(game.state == game.State.PLAYING and game.combat.encounters.boss.active, "living Architect prevents timed extraction")
-	game.combat._damage(game.combat.encounters.boss, 999999.0)
+	game.ui.update_hud(game.player, game.progress, game.combat)
+	check(game.ui.notices.text.contains("EXTRACTION LOCKED"), "overtime explains why the run continues")
+	var architect: SwarmEnemy = game.combat.encounters.boss
+	check(is_equal_approx(architect.body.scale.x, 3.2), "boss starts at full size even without hit animation")
+	architect.position = Vector3(0, 0, -10)
+	architect.velocity = Vector3.ZERO
+	architect.exposed_time = 1.0
+	var initial_hp := architect.hp
+	game.combat.fire(Vector3(2.45, 0, -9.8), Vector3.FORWARD)
+	game._physics_process(1.0 / 60.0)
+	check(architect.hp < initial_hp, "a grazing shot inside the Architect hull survives broad phase")
+	initial_hp = architect.hp
+	game.combat.fire(Vector3(2.7, 0, -9.8), Vector3.FORWARD)
+	game._physics_process(1.0 / 60.0)
+	check(architect.hp == initial_hp, "a shot outside the hull still misses")
+	game.combat._damage(architect, 999999.0)
 	game._physics_process(1.0 / 60.0)
 	check(game.state == game.State.RESULTS, "defeated Architect permits timed extraction")
+	game.start_run()
+	game.set_physics_process(false)
+	var fatal: EncounterDirector = game.combat.encounters
+	fatal.mini = fatal._spawn(game.combat, Vector3.ZERO, false)
+	fatal.mini_spawned = true
+	fatal.attacking_radial = false
+	fatal.locations.append(Vector3.ZERO)
+	fatal.warning_time = 0.001
+	game.player.health.current = 1.0
+	game.player.health.shield = 0.0
+	var victim: SwarmEnemy = game.combat.spawn(0, Vector3(3, 0, 0))
+	game.combat.fire(victim.position, Vector3.RIGHT, false, 9999)
+	game._physics_process(1.0 / 60.0)
+	check(game.state == game.State.RESULTS and game.combat.kills == 0 and victim.active and game.combat.director.elapsed == 0.0, "fatal area attack freezes kills and clock at settlement")
 	game.start_run()
 	game.set_physics_process(false)
 	game.pause_run()

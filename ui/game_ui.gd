@@ -368,7 +368,7 @@ func show_menu(data: Dictionary) -> void:
 	button_at(actions, "SETTINGS", func(): show_settings(data["settings"], func(): show_menu(data)))
 	button_at(actions, "PROGRESS BACKUP", func(): backup_requested.emit())
 	label_at(box, "BEST  %s     /     DEPLOYMENTS  %d     /     VICTORIES  %d" % [clock(float(data["best_time"])), data["runs"], data["wins"]], 15, CYAN)
-	label_at(box, "BUILD 0.5  •  SWARM ANALYSIS STARTS AT 02:00", 13, MUTED)
+	label_at(box, "BUILD 0.6  •  SWARM ANALYSIS STARTS AT 02:00", 13, MUTED)
 	play.grab_focus()
 
 func set_hud(value: bool) -> void:
@@ -376,6 +376,7 @@ func set_hud(value: bool) -> void:
 		dash_button.input_enabled = false
 		pause_button.input_enabled = false
 	hud_visible = value
+	backdrop.queue_redraw()
 	memory_packet = null
 	memory_visible = false
 	memory_refresh = 0.0
@@ -710,7 +711,7 @@ func show_settings(settings: Dictionary, back: Callable) -> void:
 		check.toggled.connect(func(value: bool): setting_changed.emit(pair[0], value))
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	label_at(row, "EFFECT QUALITY", 17, MUTED)
+	label_at(row, "3D + EFFECT QUALITY" if OS.has_feature("android") else "EFFECT QUALITY", 17, MUTED)
 	var options := OptionButton.new()
 	for name in ["LOW", "MEDIUM", "HIGH"]:
 		options.add_item(name)
@@ -763,6 +764,15 @@ func set_performance_copy_pending() -> void:
 	if is_instance_valid(performance_copy_status) and performance_copy_status.is_visible_in_tree():
 		performance_copy_status.text = "Copying report..."
 
+# Orthographic camera points along -Z. Keep the boss bearing in the existing
+# title row, away from both attack telegraphs and the cyan memory pointer.
+static func boss_bearing(offset: Vector3) -> String:
+	var flat := Vector2(offset.x, offset.z)
+	if flat.length_squared() < 1.0:
+		return "CONTACT"
+	var sector := posmod(roundi(flat.angle() / (PI / 4.0)), 8)
+	return "%s %dm" % [["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"][sector], ceili(flat.length())]
+
 func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWorld) -> void:
 	var critical: bool = player.health.current <= player.health.maximum * CRITICAL_HULL_FRACTION
 	health_label.text = "%s / %d HP + %d SHIELD" % ["HULL CRITICAL" if critical else operative_title, ceili(player.health.current), ceili(player.health.shield)]
@@ -789,6 +799,7 @@ func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWor
 	if boss_active:
 		boss_cue_label.text = combat.encounters.cue(boss)
 		boss_label.text = boss.definition.title + "  //  PHASE %d" % combat.encounters.phase
+		boss_label.text += "   //   " + boss_bearing(boss.position - player.position)
 		if boss.exposed_time > 0.0:
 			boss_label.text += " // EXPOSED %.1fs" % maxf(0.1, boss.exposed_time)
 		boss_bar.value = 100.0 * boss.hp / boss.max_hp
@@ -814,6 +825,10 @@ func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWor
 	else:
 		hint_label.text = "COLLECT MEMORY CRYSTALS TO UPGRADE // FOLLOW THE CYAN ARROW"
 	notices.text = "STRIKER SIGNALS DETECTED • ORANGE LANES WARN OF CHARGES" if time > 22.0 and time < 29.0 else ("SENTRY SIGNALS DETECTED • AVOID VIOLET FIRING LANES" if time > 62.0 and time < 70.0 else "")
+	if time >= SpawnDirector.DURATION and combat.encounters.boss != null and combat.encounters.boss.active:
+		notices.text = "EXTRACTION LOCKED  //  DESTROY THE ARCHITECT"
+	elif combat.encounters.boss_defeated and time < SpawnDirector.DURATION:
+		notices.text = "CORE SECURED  //  SURVIVE UNTIL 10:00"
 	if perf_label.visible and Time.get_ticks_msec() >= perf_next_sample_ms:
 		perf_next_sample_ms = Time.get_ticks_msec() + 250
 		var fps := Engine.get_frames_per_second()
@@ -863,7 +878,8 @@ func _process(delta: float) -> void:
 	toast_frame.modulate.a = clampf(toast_time / 0.25, 0.0, 1.0)
 	toast_title.visible = toast_time > 0.0
 	toast_detail.visible = toast_time > 0.0
-	backdrop.queue_redraw()
+	if not hud_visible:
+		backdrop.queue_redraw()
 	for i in range(damage_texts.size() - 1, -1, -1):
 		damage_texts[i]["life"] -= delta
 		if damage_texts[i]["life"] <= 0.0:

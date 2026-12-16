@@ -38,6 +38,10 @@ var result_aborted: bool = false
 func _ready() -> void:
 	input_router.setup()
 	save.load_data()
+	if OS.has_feature("android"):
+		Engine.max_fps = 60
+		get_viewport().size_changed.connect(_apply_render_scale)
+		_apply_render_scale()
 	audio = SwarmAudio.new()
 	add_child(audio)
 	audio.apply(save.data["settings"])
@@ -91,6 +95,16 @@ func _ready() -> void:
 	boot_smoke = "--smoke" in OS.get_cmdline_user_args()
 	if boot_smoke:
 		start_run()
+
+# Only the 3D buffer scales. Text, controls and safe-area math stay native.
+static func render_scale(height: int, quality: int) -> float:
+	if height <= 0 or quality >= 2:
+		return 1.0
+	return clampf((720.0 if quality <= 0 else 900.0) / height, 0.5, 1.0)
+
+func _apply_render_scale() -> void:
+	if OS.has_feature("android"):
+		get_viewport().scaling_3d_scale = render_scale(DisplayServer.window_get_size().y, int(save.data["settings"]["quality"]))
 
 func _build_arena() -> void:
 	arena = ReactorArena.new()
@@ -210,7 +224,8 @@ func _process(delta: float) -> void:
 		# Horizontal axis retained at ultrawide ratios, with a minimum visible depth.
 		var aspect := get_viewport().get_visible_rect().size.aspect()
 		camera.size = maxf(29.0, aspect * 16.0)
-		ui.update_hud(player, progress, combat)
+		if state == State.PLAYING:
+			ui.update_hud(player, progress, combat)
 		ui.update_memory(delta, pickups, player, state == State.PLAYING)
 		if state == State.PLAYING and save.data["settings"]["performance_stats"]:
 			_sample_performance(Time.get_ticks_msec(), Engine.get_frames_per_second())
@@ -476,6 +491,8 @@ func select_upgrade(id: String) -> void:
 
 func change_setting(key: String, value: Variant) -> void:
 	save.data["settings"][key] = value
+	if key == "quality":
+		_apply_render_scale()
 	if key == "performance_stats":
 		ui.set_performance_stats(bool(value))
 	audio.apply(save.data["settings"])
@@ -1204,6 +1221,7 @@ func restore_backup() -> void:
 		ui.show_backup("", "Restore failed. Current progress was kept.")
 		return
 	audio.apply(save.data["settings"])
+	_apply_render_scale()
 	ui.show_backup("", "Progress restored. Previous save kept locally.")
 	ui.set_performance_stats(bool(save.data["settings"].get("performance_stats", false)))
 

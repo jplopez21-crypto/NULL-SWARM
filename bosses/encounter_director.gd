@@ -1,6 +1,7 @@
 class_name EncounterDirector
 extends RefCounted
 
+const ARCHITECT_RADIUS := 2.4
 const TELEGRAPH_SECONDS: float = 1.15
 const MINI_BOSS_TIME: float = 180.0
 const FINAL_BOSS_TIME: float = 540.0
@@ -105,7 +106,7 @@ func _spawn(world: Node3D, player_at: Vector3, major: bool) -> SwarmEnemy:
 	definition.health = 7000.0 if major else 1400.0
 	definition.speed = 1.4 if major else 2.0
 	definition.damage = 24.0
-	definition.radius = 2.4 if major else 1.5
+	definition.radius = ARCHITECT_RADIUS if major else 1.5
 	definition.xp = 320 if major else 160
 	definition.behavior = 3
 	definition.color = Color("ff7652") if major else Color("ffb35c")
@@ -115,8 +116,8 @@ func _spawn(world: Node3D, player_at: Vector3, major: bool) -> SwarmEnemy:
 	world.add_child(enemy)
 	enemy.configure(definition)
 	world.enemies.append(enemy)
-	enemy.activate(player_at + Vector3(0, 0, -18), 1.0)
 	enemy.visual_scale = 3.2 if major else 2.1
+	enemy.activate(player_at + Vector3(0, 0, -18), 1.0)
 	SwarmVisuals.ring(enemy.body, 1.3, Vector3(0, 0.8, 0), definition.color, 0.15)
 	SwarmVisuals.box(enemy.body, Vector3(0.28, 2.0, 0.28), Vector3(-1.0, 1.6, 0), definition.color, true)
 	SwarmVisuals.box(enemy.body, Vector3(0.28, 2.0, 0.28), Vector3(1.0, 1.6, 0), definition.color, true)
