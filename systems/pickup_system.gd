@@ -1,6 +1,11 @@
 class_name PickupSystem
 extends Node3D
 
+const CRYSTALS = preload("res://effects/memory_crystals.gd")
+const PULL_RADIUS := 16.0
+const PULL_COOLDOWN := 45.0
+var pull_remaining := 0.0
+var pull_empty_hint := 0.0
 const SOFT_BUDGET: int = 300
 const MERGE_RADIUS: float = 3.0
 var items: Array[Dictionary] = []
@@ -10,7 +15,6 @@ var total_dropped: int = 0
 var merged_count: int = 0
 var max_merge_distance: float = 0.0
 var peak_count: int = 0
-static var packet_shape: SphereMesh
 
 func drop(at: Vector3, amount: int) -> void:
 	if amount <= 0:
@@ -39,14 +43,7 @@ func drop(at: Vector3, amount: int) -> void:
 	# Existing XP never changes location; fresh XP moves at most MERGE_RADIUS.
 	var mesh: MeshInstance3D
 	if pooled.is_empty():
-		if packet_shape == null:
-			packet_shape = SphereMesh.new()
-			packet_shape.radius = 0.16
-			packet_shape.height = 0.32
-			packet_shape.radial_segments = 8
-			packet_shape.rings = 4
 		mesh = MeshInstance3D.new()
-		mesh.mesh = packet_shape
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mesh)
 	else:
@@ -59,17 +56,20 @@ func drop(at: Vector3, amount: int) -> void:
 
 func _present(mesh: MeshInstance3D, xp: int) -> void:
 	mesh.scale = Vector3.ONE * clampf(1.0 + log(maxf(1.0, float(xp) / 5.0)) * 0.22, 1.0, 2.5)
-	var color := Color("ffe39b") if xp >= 100 else (Color("78f8d4") if xp >= 25 else Color("58d5ff"))
-	mesh.material_override = SwarmVisuals.material(color, true)
+	mesh.mesh = CRYSTALS.mesh(xp)
+	mesh.material_override = CRYSTALS.material(xp)
 
 func tick(delta: float, player: SwarmPlayer) -> int:
+	pull_remaining = maxf(0.0, pull_remaining - delta)
+	pull_empty_hint = maxf(0.0, pull_empty_hint - delta)
 	var earned: int = 0
+	var target := player.position + Vector3(0, 0.35, 0)
+	var magnet_squared := player.magnet * player.magnet
 	for i in range(items.size() - 1, -1, -1):
 		var item: Dictionary = items[i]
 		var mesh: MeshInstance3D = item["mesh"]
-		var target := player.position + Vector3(0, 0.35, 0)
 		var distance_before_moving := mesh.position.distance_squared_to(target)
-		if distance_before_moving < player.magnet * player.magnet:
+		if distance_before_moving < magnet_squared:
 			item["attract"] = true
 		if item["attract"]:
 			mesh.position = mesh.position.move_toward(target, delta * 15.0)
@@ -85,6 +85,27 @@ func outstanding_xp() -> int:
 	var amount: int = 0
 	for item in items:
 		amount += int(item["xp"])
+	return amount
+
+# A pulse changes only attraction. XP still arrives through normal collection.
+func pull(at: Vector3, magnet: float) -> int:
+	if pull_remaining > 0.0:
+		return 0
+	var amount := 0
+	for item in items:
+		if item["attract"]:
+			continue
+		var offset: Vector3 = item["mesh"].position - at
+		offset.y = 0.0
+		var distance := offset.length_squared()
+		if distance <= PULL_RADIUS * PULL_RADIUS and distance >= magnet * magnet:
+			item["attract"] = true
+			amount += int(item["xp"])
+	if amount > 0:
+		pull_remaining = PULL_COOLDOWN
+		pull_empty_hint = 0.0
+	else:
+		pull_empty_hint = 1.2
 	return amount
 
 func vacuum() -> void:

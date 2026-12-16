@@ -1,13 +1,19 @@
 # NULL//SWARM
 
-An offline sci-fi survival roguelite for Android, implemented in Godot 4.6.3 / typed GDScript. Corruption Protocol pass (0.5); development art and generated audio are not final commercial assets.
+An offline sci-fi survival roguelite for Android, implemented in Godot 4.6.3 / typed GDScript. Development build 0.6.2 includes floating touch steering, directional dashes, boss guidance and Android render scaling. Art and audio are still in development.
 
 Open `project.godot` in Godot 4.6.3 and press F6 on `scenes/main.tscn` or F5. Deploy VANGUARD, survive ten minutes and destroy The Architect, collect blue memory shards, and select upgrades. Weapons target automatically.
 
-- Move: WASD/arrows, controller left stick, or touch the left side and drag.
-- Dash: Space, controller A, or the onscreen button.
+- Move: WASD/arrows, controller left stick, or drag on the left side. Long swipes move the stick base with your thumb.
+- Dash: Space, controller A, or tap the onscreen button while steering.
+- **Parry** by dashing through an enemy projectile. The first intercepted shot per dash shortens the cooldown from 2.5 to 1.5 seconds. A gold ring, rising chime and Dash readout confirm success.
+- **XP Pull** draws loose memory from up to 16 m away. Tap XP Pull next to Dash, press R or controller Y. It recharges in 45 seconds. Empty taps cost nothing.
 - Pause: Escape, controller Start, or onscreen Pause.
+- **Pause → End Deployment** opens banked results; **Run Analysis** shows actual damage channels and shares, loadout and corruption. Drone Systems combines Hive/sentry fire; support effects are not scored. Back returns to the same results.
+- Build guide: **Pause → Build // Mutations** shows current weapons, ranks and slot-aware evolution paths while combat is paused. See [guide](docs/BUILD_GUIDE.md).
+- Engineer: defeat The Architect once, then select it in the Foundry. Successful dashes leave one temporary sentry; it starts with Drone Hive and lower health. See [mechanics and test scope](docs/ENGINEER.md).
 - Performance overlay: F3.
+- Overclock: chain 20 kills with gaps under three seconds for six seconds of faster firing. The HUD shows the remaining kills, chain deadline and bonus duration. See [feedback rules](docs/OVERCLOCK.md).
 
 ## Verification
 
@@ -21,17 +27,21 @@ Use writable `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, and `XDG_CACHE_HOME` locations 
 
 ## Android debug build
 
-Install matching Godot 4.6.3 export templates, Java 21 and Android SDK platform-tools, platform 35 and build-tools 35.0.1. Set Android SDK, Java SDK and debug keystore paths in Godot Editor Settings → Export → Android. Export with:
+[Get the 0.6.1 ARM64 APK archive](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055775/artifacts/16956055038) from GitHub Actions. Sign in and extract `android/null-swarm-development-debug.apk`. It installs as **NULL SWARM Development** (`com.nullswarm.game.development`). Each CI run uses a fresh debug key. The 0.6.0 and 0.6.1 APKs have different signatures. Before uninstalling the old Development build, [save a Progress Backup code outside the app](docs/android/PROGRESS_BACKUPS.md). Earlier Corruption installs have separate storage.
+
+Select **Settings → 3D + Effect Quality** on Android. Medium targets 900 lines, Low targets 720 and High uses native resolution. The HUD stays at display resolution. The 60 FPS cap is a target. Physical Galaxy S23 Ultra frame times and thermals still need measurement.
+
+The [build workflow](.github/workflows/build.yml) is the reproducible development export. Use a clean checkout with the matching Godot 4.6.3 export templates, JDK 21, Android SDK platform-tools, platforms 35 and 36, build-tools 35.0.1 and 36.1.0 and a local debug keystore. Configure Godot's Java, SDK and keystore paths. The development configuration edits the disposable copy's export preset.
 
 ```sh
-mkdir -p builds/android
-godot --headless --export-debug Android builds/android/null-swarm-corruption-0.5-debug.apk
-adb install -r builds/android/null-swarm-corruption-0.5-debug.apk
+godot --headless --editor --import --quit
+python3 tools/configure_development_export.py
+python3 tools/android_surface/prepare_development.py --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" --output builds/qa/android-surface
+python3 tools/export_android_debug.py --output builds/android/null-swarm-development-debug.apk --report-dir builds/qa/export-primary
+python3 tools/android_surface/verify_development_apk.py builds/android/null-swarm-development-debug.apk --receipt builds/qa/android-surface/surface-build.json --abi arm64-v8a --output builds/qa/android-surface/apk-export.json
+"$ANDROID_HOME/build-tools/35.0.1/apksigner" verify builds/android/null-swarm-development-debug.apk
+python3 tools/run_export_smoke.py builds/android/null-swarm-development-debug.apk
 ```
-
-The GitHub Actions workflow installs dependencies, imports resources, tests, renders staged presentation captures, exports, verifies APK signing, and uploads `null-swarm-corruption-0.5-apk`. [Download the verified 0.5 APK artifact](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/40504064445/artifacts/12734700412) (sign into GitHub, extract the ZIP, install the APK in `android/`). Physical-device testing and balance remain required for this new version.
-
-The 0.5 build installs separately as **NULL SWARM Corruption** (`com.nullswarm.game.corruption`). Debug keys are ephemeral per CI run; persistent signing must be configured before future in-place updates. See [Foundry notes](docs/FOUNDRY.md) and [combat slice notes](docs/COMBAT_SLICE.md) for weapons, mutations and playtest goals.
 
 The Android Release preset targets AAB through Godot's Gradle build. Install the matching Android build template and configure protected signing credentials before release export. No release credentials or live billing are included. Windows Desktop is an additional export preset; its export has not been tested.
 
@@ -55,3 +65,17 @@ Adaptive formations begin analysis at 02:00, announce eight seconds before chang
 The 0.4.1 memory cue points from the operative toward stationary uncollected XP and displays distance. It does not identify a safe path or automatically collect packets. Human readability and pacing improvement remain to be tested.
 
 Corruption links become an optional alternate level-up choice from level 5. Review current/projected effects and lasting costs, or return to the exact same ordinary upgrade cards. See [Corruption Protocol rules](docs/CORRUPTION.md).
+
+## Development Android validation
+
+Check the resources actually shipped in an APK with Godot 4.6.3 and Python 3:
+
+```sh
+python3 tools/run_export_smoke.py path/to/debug.apk
+```
+
+The check launches only APK assets in an isolated headless project and save directory. It catches startup dependencies on excluded test files; native publication and emulator boot require it to pass. Android rendering, touch and lifecycle checks run separately.
+
+[TEST_RESULTS.md](TEST_RESULTS.md) records current pass/fail/unavailable checks. Run `python3 tools/run_headless_checks.py` for isolated movement, system, corruption, UI and startup checks with strict completion/error detection. The Android runtime workflow builds a separate x86_64 Compatibility APK with read-only opt-in telemetry, installs it on Android 35, drives actual touchscreen input through ADB, and captures Android screenshots/logcat. It does not change combat stats. ARM64 Mobile export is a separate gate; phone performance and that renderer/ABI still require device testing. Weekly emulator scheduling takes effect on the default branch after merge.
+
+The development pipeline now passes real Android 35 emulator checks alongside native ARM64 export and strict headless/normal-gameplay suites. [Verified results and APK](TEST_RESULTS.md) distinguish emulator Compatibility coverage from untested physical ARM64/Mobile performance. CI development APKs install as NULL SWARM Development, separately from earlier builds. Debug keys remain ephemeral.
