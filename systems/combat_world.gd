@@ -189,7 +189,7 @@ func tick(delta: float, player: SwarmPlayer) -> bool:
 		if not shot.active:
 			continue
 		var midpoint := (shot.previous + shot.position) * 0.5
-		for enemy in grid.query(midpoint, sweep_radius):
+		for enemy: SwarmEnemy in grid.query(midpoint, sweep_radius):
 			if shot.struck.has(enemy.index):
 				continue
 			var closest := Geometry3D.get_closest_point_to_segment(enemy.position, shot.previous, shot.position)
@@ -274,7 +274,7 @@ func _damage(enemy: SwarmEnemy, amount: float, knockback: Vector3 = Vector3.ZERO
 		weapon_fired.emit("mutation")
 
 func area(at: Vector3, radius: float, damage: float, push: float = 0.0, weapon_id: String = "thermal") -> void:
-	for enemy in grid.query(at, radius + 3.0):
+	for enemy: SwarmEnemy in grid.query(at, radius + 3.0):
 		if enemy.position.distance_to(at) <= radius + enemy.definition.radius:
 			_damage(enemy, damage, (enemy.position - at).normalized() * push, false, weapon_id)
 
@@ -321,7 +321,7 @@ func _tick_arsenal(delta: float, player: SwarmPlayer) -> void:
 					var start := player.position
 					var end: Vector3 = start + (target.position - start).normalized() * 26.0
 					effects.emit_fx("beam", start, end, Arsenal.color("singularity" if evolved else "rail"), 0.22)
-					for enemy in grid.query(start, 29.0):
+					for enemy: SwarmEnemy in grid.query(start, 29.0):
 						var closest := Geometry3D.get_closest_point_to_segment(enemy.position, start, end)
 						if enemy.position.distance_to(closest) < enemy.definition.radius + 0.45:
 							_damage(enemy, damage, Vector3.ZERO, false, "singularity" if evolved else "rail")

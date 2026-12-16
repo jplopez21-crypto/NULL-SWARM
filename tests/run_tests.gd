@@ -131,6 +131,11 @@ func run() -> void:
 	snapshot.clear()
 	check(spatial.query(Vector3.ZERO, 1) == [targets[1], targets[0]], "clearing query results cannot clear spatial buckets")
 	check(SpatialGrid.EMPTY_BUCKET.is_read_only() and SpatialGrid.EMPTY_BUCKET.is_empty(), "fallback is shared read-only empty storage")
+	targets[0].position = Vector3.ZERO
+	targets[1].position = Vector3.ZERO
+	spatial.rebuild(targets)
+	check(spatial.nearest(Vector3.ZERO, 2) == targets[0], "overlapping targets keep first entry")
+	check(spatial.nearest(Vector3.ZERO, 2, [0]) == targets[1], "zero distance still respects chain exclusions")
 	for target in targets:
 		target.free()
 	var health := HealthComponent.new()
