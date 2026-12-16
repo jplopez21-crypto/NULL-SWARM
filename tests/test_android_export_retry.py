@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / 'tools'))
-from export_android_debug import export_debug, rate_limited
+from export_android_debug import MIRROR, central_mirror, export_debug, rate_limited
 
 LIMITED = "Could not GET 'https://repo.maven.apache.org/maven2/a.pom'. Received status code 429 from server: Too Many Requests"
 
@@ -33,6 +33,30 @@ class AndroidExportRetryTests(unittest.TestCase):
             report = json.loads((reports / 'export.json').read_text())
             self.assertEqual(len(list(reports.glob('attempt-*.log'))), len(calls))
             return code, report, waits
+
+    def test_ci_mirror_order_and_exact_restoration_on_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            files = [root / name for name in ("settings.gradle", "build.gradle")]
+            original = b"        google()\n        mavenCentral()\n        gradlePluginPortal()\n"
+            for path in files:
+                path.write_bytes(original)
+            with self.assertRaisesRegex(RuntimeError, "export interrupted"):
+                with central_mirror(root):
+                    for path in files:
+                        body = path.read_text()
+                        self.assertEqual(body.count(MIRROR), 1)
+                        self.assertLess(body.index("google()"), body.index(MIRROR))
+                        self.assertLess(body.index(MIRROR), body.index("mavenCentral()"))
+                    raise RuntimeError("export interrupted")
+            for path in files:
+                self.assertEqual(path.read_bytes(), original)
+            files[1].write_bytes(original * 2)
+            with self.assertRaises(ValueError):
+                with central_mirror(root):
+                    self.fail("ambiguous template must fail before editing files")
+            self.assertEqual(files[0].read_bytes(), original)
+            self.assertEqual(files[1].read_bytes(), original * 2)
 
     def test_success_needs_one_attempt(self):
         code, report, waits = self.run_export([(0, 'export completed')])

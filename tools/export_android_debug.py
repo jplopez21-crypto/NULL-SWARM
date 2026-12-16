@@ -1,11 +1,41 @@
 #!/usr/bin/env python3
 """Export a debug APK; retry only Maven Central HTTP 429 dependency failures."""
+from contextlib import contextmanager
 import argparse
+import os
 import json
 from pathlib import Path
 import re
 import subprocess
 import time
+
+
+MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+
+@contextmanager
+def central_mirror(build):
+    """Use Google's public Central mirror for CI fan-out, retaining upstream fallback.
+
+    Gradle resolves plugins separately from runtime dependencies. Limit changes
+    to the generated 4.6.3 debug template and restore it even on export errors.
+    """
+    originals = {}
+    token = b'        mavenCentral()'
+    extra = ('        maven { url "' + MIRROR + '" }' + chr(10)).encode()
+    for name in ('settings.gradle', 'build.gradle'):
+        path = build / name
+        raw = path.read_bytes()
+        if raw.count(token) != 1 or MIRROR.encode() in raw:
+            raise ValueError('Unexpected Gradle repository declarations in ' + name)
+        originals[path] = raw
+    try:
+        for path, original in originals.items():
+            path.write_bytes(original.replace(token, extra + token))
+        yield
+    finally:
+        for path, original in originals.items():
+            path.write_bytes(original)
 
 
 def rate_limited(log):
@@ -55,6 +85,10 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--report-dir', type=Path, required=True)
     args = parser.parse_args()
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print("Android CI: Google mirror, then Maven Central", flush=True)
+        with central_mirror(Path("android/build")):
+            return export_debug(args.output, args.report_dir)
     return export_debug(args.output, args.report_dir)
 
 
