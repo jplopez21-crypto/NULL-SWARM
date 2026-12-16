@@ -13,22 +13,26 @@ Work continues on `development/android-validation` (PR #1). Main still contains 
 
 ## 0.6.1 checkpoint
 
-- XP Pull draws loose memory within 16 m to the player. Touch the new button, press R or controller Y. Its 45-second cooldown starts on success. Empty attempts are free. No new XP is created.
-- During boss encounters, attack warnings take priority over the equipment and adaptation readouts.
-- Two 0.6.0 emulator exports exhausted Maven Central retries with HTTP 429. CI now checks the Google mirror before Central for plugin and project dependencies, only inside the generated debug template. Python tests and template restoration passed.
-- New touch, cooldown and XP conservation checks pass. Run paired tests with `godot --headless --script tests/run_playtests.gd -- --pull-comparison`. Hosted export pending.
+- **XP Pull** attracts loose memory within 16 m. Tap beside Dash, press R or controller Y. A successful pull starts a 45-second cooldown. Empty taps are free. Boss warnings now take priority over equipment and adaptation text.
+- Four paired bot runs (Arcstorm and Kinetic, seeds 101 and 202) reduced the median longest gap between upgrades from 267 to 49 seconds. Both Arcstorm defeats became wins. Compare with human play before tuning. Reproduce with `godot --headless --script tests/run_playtests.gd -- --pull-comparison`.
+- Two 0.6.0 emulator exports hit Maven Central HTTP 429. CI now tries the Google mirror first in temporary debug templates. All six emulator jobs cleared export on 0.6.1.
 
-## Last verified build
+## Verified build
 
-- [0.6.0 ARM64 debug APK ZIP](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49687924958/artifacts/16948189865) from `bc2c42b`, code 8. Extract `android/null-swarm-development-debug.apk`. SHA256 `c08b36acb116f86e0a2a9ef44d32226af36cdb6c5b9302f8f44632faa5e38ae3`.
-- The GitHub build passed. Download digest, v2 signature, alignment, Android launcher, native library hashes, surface fix and changed compiled scripts checked. The 102 packaged assets booted in isolation and reached live combat.
-- Godot 4.6.3 passed all 15 local suites (5,095 checks plus launch, 204 UI layouts), 136 Python tests and replay parity. Fourteen normal-rules bot runs finished with 11 wins, 3 losses and no stalls. All six Engineer stress cases preserved gameplay results vs deb7818.
-- Android 35 emulator passed [42 Mobile checks](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49687925030/job/153053914369), [56 lifecycle checks](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49687925009/job/153053915633) over 18 cycles and [59 gameplay/save checks on the patched surface](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49687924965/job/153053915371). These use x86_64 test exports. The full gameplay QA passed. Two other emulator exports hit the download failure above.
+- [0.6.1 ARM64 debug APK ZIP](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055775/artifacts/16956055038) from `0e99219`, code 9. Extract `android/null-swarm-development-debug.apk`. APK SHA256 `3d3819425ea2d71f97445fbd5f278e96a306ee94682352aff98d523686cf53ff`.
+- GitHub build passed. Verified digest, v2 signature, 16 KB alignment, launcher, engine hashes and surface patch. All 38 compiled scripts matched local export. The 102 packaged assets reached combat in an isolated Godot smoke test.
+- Godot 4.6.3 passed 15 local suites (5,408 checks including 204 UI layouts), launch and replay parity. All 137 Python tests passed.
+
+All five GitHub workflows passed. Android 35 emulator results use x86_64 test exports.
+
+- [Gameplay QA](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055722) passed. [Android runtime](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055748) passed 59 gameplay/save checks and 56 recovery checks across 18 cycles.
+- [Mobile renderer](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055715) passed 42 checks. The separate 8-check Arcstorm run earned the mutation, dealt damage and resumed with the same ranks.
+- [Recovery comparison](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055750) reproduced the known failure in the unpatched control. The patched build passed both recovery and gameplay.
 
 ## Next
 
-1. Measure S23 Ultra sustained FPS, heat, cutout clearance, touch and sound. At 600 synthetic enemies local CPU p95 was 22.7–30.9 ms excluding rendering. The phone target remains unverified.
-2. Investigate upgrade gaps up to 319 seconds in cautious bot play and crowded text during boss fights. Compare with human play before tuning.
-3. Preserve backups and configure protected signing before store distribution. Progress is checkpointed, active combat is lost on process death. Local Java could not fetch Gradle, so use the hosted export.
+1. Measure sustained FPS, heat, cutout clearance, touch and sound on an S23 Ultra. Local CPU p95 at 600 synthetic enemies was 22.7–30.9 ms excluding rendering. The phone target remains unverified.
+2. Check XP Pull balance and boss warning legibility during human play.
+3. Configure protected signing before distribution. Progress is checkpointed but active combat is lost on process death. Use hosted Gradle export while local Java dependency downloads are blocked.
 
-**Before replacing Development**, save a Progress Backup code outside the app. CI uses rotating debug keys. [Restore steps](docs/android/PROGRESS_BACKUPS.md).
+**Before uninstalling 0.6.0**, save a Progress Backup code outside the app. The 0.6.1 debug key differs. [Restore steps](docs/android/PROGRESS_BACKUPS.md).

@@ -26,7 +26,7 @@ Use writable `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, and `XDG_CACHE_HOME` locations 
 
 ## Android debug build
 
-[Get the 0.6 ARM64 APK archive](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49687924958/artifacts/16948189865) from GitHub Actions. Sign in and extract `android/null-swarm-development-debug.apk`. It installs as **NULL SWARM Development** (`com.nullswarm.game.development`). Each CI run uses a fresh debug key. Before replacing an existing Development install, export and save a **Progress Backup** code outside the app. Earlier Corruption installs have separate storage.
+[Get the 0.6.1 ARM64 APK archive](https://github.com/jplopez21-crypto/NULL-SWARM/actions/runs/49701055775/artifacts/16956055038) from GitHub Actions. Sign in and extract `android/null-swarm-development-debug.apk`. It installs as **NULL SWARM Development** (`com.nullswarm.game.development`). Each CI run uses a fresh debug key. The 0.6.0 and 0.6.1 APKs have different signatures. Before uninstalling the old Development build, [save a Progress Backup code outside the app](docs/android/PROGRESS_BACKUPS.md). Earlier Corruption installs have separate storage.
 
 Select **Settings → 3D + Effect Quality** on Android. Medium targets 900 lines, Low targets 720 and High uses native resolution. The HUD stays at display resolution. The 60 FPS cap is a target. Physical Galaxy S23 Ultra frame times and thermals still need measurement.
 
