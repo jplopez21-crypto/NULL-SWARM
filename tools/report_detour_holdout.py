@@ -12,11 +12,11 @@ KIND = 'normal-rules detour holdout'
 POLICY_SOURCES = {
     'tests/detour_bot.gd': '8258fe6d9cb81f4e38da6c81a767ecb70fd8b16c85c62caa87889cb8673fe39a',
     'tests/value_aware_bot.gd': 'd0761cead0d6e7012feff3f1ca148a9ccf9b28b8e032e1ca396d9622ff8ec893',
-    'tests/bot_driver.gd': '78f227a043c340a49a00f62b6da87038ffdc04e6b2b745fe0e05d31bb2ce96bf',
+    'tests/bot_driver.gd': '01d7e7a1cd92ce94e2d903d909f0c69142d7290ff25262e53dcfb670e13eb266',
 }
 LIMITS = [
-    'Two new seeds (606/707), three separately reported upgrade profiles, two policies: twelve runs/six matched pairs.',
-    'All three policy source hashes are pinned before observing this matrix; candidate/reference code and parameters are unchanged.',
+    'Two regression seeds (606/707), three separately reported upgrade profiles, two policies: twelve runs/six matched pairs.',
+    '0.6 pins the corrected reroll availability check for both bots. Navigation and scoring remain unchanged.',
     'New Vanguard/no research, normal controls and combat. Upgrade preferences match within each profile; different movement changes enemies, offers and later choices.',
     'Validation applies to this frozen candidate. These seeds cannot be called held-out again after tuning against their results.',
     'Defeats and mixed deltas remain observations. Two seeds per profile do not establish population win rates, human enjoyment or safe routes.',

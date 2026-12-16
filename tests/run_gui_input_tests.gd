@@ -657,6 +657,13 @@ func test_reroll_input(game: Node3D) -> void:
 	panel = game.ui.screen
 	game.reroll_upgrades()
 	check(game.ui.screen == panel and game.offered == ["repair"] and game.progress.rerolls == 2 and game.progress.pending == 1 and game.combat.rng.state == before_rng, "even a direct stale reroll request cannot spend credit or RNG on an exhausted pool")
+	var bot := PlaytestBot.new()
+	bot.tick(game, 1.0 / 60.0)
+	check(game.state == game.State.PLAYING and game.progress.rerolls == 2 and bot.choices.size() == 1 and bot.choices[0]["id"] == "repair", "bot accepts the last legal option instead of retrying a disabled reroll")
+	game.progress.pending = 1
+	game.show_upgrade()
+	panel = game.ui.screen
+	before_rng = game.combat.rng.state
 	game.progress.pending = 0
 	game.progress.ranks.clear()
 	game.reroll_upgrades()

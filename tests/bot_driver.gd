@@ -124,7 +124,7 @@ func _choose(game: Node3D) -> void:
 		if value > score:
 			score = value
 			selected = id
-	if score < 60 and game.progress.rerolls > 0:
+	if score < 60 and game.progress.can_reroll(game.offered):
 		game.reroll_upgrades()
 		choices.append({"at": snappedf(game.combat.director.elapsed, 0.01), "id": "reroll"})
 		return

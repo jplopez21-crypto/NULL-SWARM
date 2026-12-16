@@ -140,6 +140,7 @@ func simulate(seed_value: int, profile: String, kit: String, duration: float = M
 		# Flush queued nodes/UI tweens regularly, without waiting for simulated real time.
 		if steps % 300 == 0:
 			await process_frame
+	_check(game.state == game.State.RESULTS or game.combat.director.elapsed >= duration, "bot stalled before simulation deadline")
 	var uncollected_xp: int = 0
 	for item in game.pickups.items:
 		uncollected_xp += int(item["xp"])
@@ -308,7 +309,7 @@ func run() -> void:
 			for path in ["tests/detour_bot.gd", "tests/value_aware_bot.gd", "tests/bot_driver.gd"]:
 				policy_sources[path] = FileAccess.get_file_as_string("res://" + path).sha256_text()
 			report["policy_sources_sha256"] = policy_sources
-			report["limitations"] = ["Two previously unused seeds across Arcstorm, Halo and Kinetic. Candidate and reference sources frozen from the preceding experiment; no tuning after observing these cases.", "Normal new-player stats, stick/dash controls and inherited upgrade preferences. No grants, immunity, teleporting or RNG writes.", "Different movement changes enemies, offers and later choices. Two seeds per profile cannot establish population win rates, human fun or safe paths.", "Original design cases and canonical gameplay matrices remain separate; mixed outcomes are observations, not balance failures."]
+			report["limitations"] = ["Two regression seeds across Arcstorm, Halo and Kinetic. Shared reroll legality corrected in 0.6, with unchanged navigation and scoring.", "Normal new-player stats, stick/dash controls and inherited upgrade preferences. No grants, immunity, teleporting or RNG writes.", "Different movement changes enemies, offers and later choices. Two seeds per profile cannot establish population win rates, human fun or safe paths.", "Original design cases and canonical gameplay matrices remain separate; mixed outcomes are observations, not balance failures."]
 		QAReport.write("res://builds/qa/detour-holdout.json" if holdout else "res://builds/qa/detour-probe.json", report)
 		print("DETOUR_HOLDOUT_RESULT" if holdout else "DETOUR_RESULT", " cases=", cases.size(), " failures=", failures.size())
 		quit(0 if failures.is_empty() else 1)
