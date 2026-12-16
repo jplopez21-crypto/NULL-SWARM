@@ -1,11 +1,12 @@
 # NULL//SWARM
 
-An offline sci-fi survival roguelite for Android, implemented in Godot 4.6.3 / typed GDScript. Development build 0.6.1 includes floating touch steering, directional dashes, boss guidance and Android render scaling. Art and audio are still in development.
+An offline sci-fi survival roguelite for Android, implemented in Godot 4.6.3 / typed GDScript. Development build 0.6.2 includes floating touch steering, directional dashes, boss guidance and Android render scaling. Art and audio are still in development.
 
 Open `project.godot` in Godot 4.6.3 and press F6 on `scenes/main.tscn` or F5. Deploy VANGUARD, survive ten minutes and destroy The Architect, collect blue memory shards, and select upgrades. Weapons target automatically.
 
 - Move: WASD/arrows, controller left stick, or drag on the left side. Long swipes move the stick base with your thumb.
 - Dash: Space, controller A, or tap the onscreen button while steering.
+- **Parry** by dashing through an enemy projectile. The first intercepted shot per dash shortens the cooldown from 2.5 to 1.5 seconds. A gold ring, rising chime and Dash readout confirm success.
 - **XP Pull** draws loose memory from up to 16 m away. Tap XP Pull next to Dash, press R or controller Y. It recharges in 45 seconds. Empty taps cost nothing.
 - Pause: Escape, controller Start, or onscreen Pause.
 - **Pause → End Deployment** opens banked results; **Run Analysis** shows actual damage channels and shares, loadout and corruption. Drone Systems combines Hive/sentry fire; support effects are not scored. Back returns to the same results.

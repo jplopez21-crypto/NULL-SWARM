@@ -162,7 +162,7 @@ func simulate(seed_value: int, profile: String, kit: String, duration: float = M
 	var result := {"bot_policy": bot_policy, "pickup_mode": pickup_mode, "pickup_merges": game.pickups.merged_count, "max_merge_distance": game.pickups.max_merge_distance, "peak_pickups": game.pickups.peak_count, "seed": seed_value, "profile": profile, "kit": kit, "research": {}, "fixture": "new player" if kit == "vanguard" else "earned kit / no research",
 		"outcome": "victory" if completed and game.result_won else ("defeat" if completed else "time_limit"),
 		"survived_seconds": snappedf(game.combat.director.elapsed, 0.01), "level": game.progress.level, "kills": game.combat.kills,
-		"health": snappedf(game.player.health.current, 0.01), "minimum_health": snappedf(minf(bot.minimum_health, game.player.health.current), 0.01), "dashes": bot.dashes,
+		"health": snappedf(game.player.health.current, 0.01), "minimum_health": snappedf(minf(bot.minimum_health, game.player.health.current), 0.01), "dashes": bot.dashes, "parries": game.player.parries,
 		"damage_events": bot.damage_events, "first_level_seconds": snappedf(first_level, 0.01), "first_new_weapon_seconds": snappedf(bot.first_new_weapon, 0.01),
 		"xp_collected": game.pickups.total_collected, "uncollected_xp": uncollected_xp, "uncollected_pickups": game.pickups.items.size(),
 		"longest_upgrade_gap_seconds": snappedf(longest_gap, 0.01), "last_upgrade_seconds": last_upgrade,

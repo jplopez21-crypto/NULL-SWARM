@@ -390,7 +390,7 @@ func show_menu(data: Dictionary) -> void:
 	button_at(actions, "SETTINGS", func(): show_settings(data["settings"], func(): show_menu(data)))
 	button_at(actions, "PROGRESS BACKUP", func(): backup_requested.emit())
 	label_at(box, "BEST  %s     /     DEPLOYMENTS  %d     /     VICTORIES  %d" % [clock(float(data["best_time"])), data["runs"], data["wins"]], 15, CYAN)
-	label_at(box, "BUILD 0.6.1  •  SWARM ANALYSIS STARTS AT 02:00", 13, MUTED)
+	label_at(box, "BUILD 0.6.2  •  SWARM ANALYSIS STARTS AT 02:00", 13, MUTED)
 	play.grab_focus()
 
 func set_hud(value: bool) -> void:
@@ -531,13 +531,15 @@ func visible_build_text() -> String:
 			lines.append(label.text)
 	return "\n".join(lines)
 
-func show_results(won: bool, elapsed: float, kills: int, level: int, total_xp: int, salvage: int = 0, wallet: int = 0, breakdown: Dictionary = {}, unlocks: Array[String] = [], aborted: bool = false) -> void:
+func show_results(won: bool, elapsed: float, kills: int, level: int, total_xp: int, salvage: int = 0, wallet: int = 0, breakdown: Dictionary = {}, unlocks: Array[String] = [], aborted: bool = false, parries: int = 0) -> void:
 	set_hud(false)
 	var box := _panel()
 	box.custom_minimum_size.x = 530
 	var title := "DEPLOYMENT ENDED" if aborted else ("EXTRACTION COMPLETE" if won else "SIGNAL LOST")
 	var subtitle := "Deployment closed. Your telemetry survived." if aborted else ("The sector holds. Your telemetry survived." if won else "Operative offline. Your telemetry survived.")
 	results_heading = label_at(box, title, 39, CYAN if won or aborted else Color("ff8e7b"))
+	if parries > 0:
+		subtitle = "PROJECTILES PARRIED  /  %d     •     %.0fs DASH TIME RECOVERED" % [parries, parries * SwarmPlayer.PARRY_REFUND]
 	label_at(box, subtitle, 18, MUTED)
 	label_at(box, "%s   /   %d DESTROYED   /   LEVEL %d" % [clock(elapsed), kills, level], 22)
 	label_at(box, "%d memory recovered   //   +%d SALVAGE BANKED" % [total_xp, salvage], 18, CYAN)
@@ -854,6 +856,8 @@ func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWor
 	else:
 		defense_label.text = "SHIELD RECHARGING"
 	dash_button.text = "DASH / READY" if dash_ready else "DASH / %.1fs" % maxf(0.1, player.dash_cooldown)
+	if player.parry_feedback > 0.0 and not dash_ready:
+		dash_button.text = "PARRY  -%.0fs\nDASH / %.1fs" % [SwarmPlayer.PARRY_REFUND, maxf(0.1, player.dash_cooldown)]
 	adaptation_label.text = combat.adaptation.status()
 	corruption_label.text = combat.corruption.status()
 	corruption_bar.value = 100.0 * combat.corruption.accepted.size() / CorruptionProtocol.MAX_LINKS
@@ -864,6 +868,8 @@ func update_hud(player: SwarmPlayer, progress: RunProgression, combat: CombatWor
 	else:
 		hint_label.text = "COLLECT MEMORY CRYSTALS TO UPGRADE // XP PULL DRAWS THEM IN FROM 16 m"
 	notices.text = "STRIKER SIGNALS DETECTED • ORANGE LANES WARN OF CHARGES" if time > 22.0 and time < 29.0 else ("SENTRY SIGNALS DETECTED • AVOID VIOLET FIRING LANES" if time > 62.0 and time < 70.0 else "")
+	if time >= 70.0 and time < 78.0 and not boss_active:
+		notices.text = "DASH THROUGH A SHOT TO PARRY  //  DASH RECHARGES 1s SOONER"
 	if time >= SpawnDirector.DURATION and combat.encounters.boss != null and combat.encounters.boss.active:
 		notices.text = "EXTRACTION LOCKED  //  DESTROY THE ARCHITECT"
 	elif combat.encounters.boss_defeated and time < SpawnDirector.DURATION:

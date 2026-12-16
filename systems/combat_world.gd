@@ -214,7 +214,11 @@ func tick(delta: float, player: SwarmPlayer) -> bool:
 		shot.tick(delta)
 		var closest := Geometry3D.get_closest_point_to_segment(player.position, shot.previous, shot.position)
 		if shot.active and player.position.distance_squared_to(closest) < 0.65:
-			if player.health.take_damage(shot.damage):
+			if shot.damage > 0.0 and player.parry_projectile():
+				if effects.flashes:
+					effects.emit_fx("ring", player.position, player.position, Color("ffe39b"), 2.35)
+				weapon_fired.emit("parry")
+			elif player.health.take_damage(shot.damage):
 				player_hit.emit()
 			shot.deactivate()
 	if profile_enabled:

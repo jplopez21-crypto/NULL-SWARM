@@ -179,6 +179,61 @@ func run() -> void:
 			Input.parse_input_event(release)
 			Input.flush_buffered_events()
 
+		game.start_run()
+		await settle()
+		var shield: float = game.player.health.shield
+		var cues: Array[String] = []
+		game.combat.weapon_fired.connect(func(id: String): cues.append(id))
+		touch(0, true, origin)
+		drag(0, held)
+		touch(1, true, point)
+		# Two projectiles intersect the first movement step. A volley earns one refund.
+		for i in range(2):
+			game.combat.fire(Vector3.RIGHT, Vector3.LEFT, true, 10)
+		game._physics_process(0.01)
+		game._process(0.01)
+		touch(1, false, point)
+		touch(0, false, held)
+		check(is_equal_approx(game.player.dash_cooldown, 1.5) and game.player.parries == 1 and cues.count("parry") == 1, "a volley grants one refund and one chime")
+		check(game.ui.dash_button.text.contains("PARRY") and game.player.health.shield == shield, "parry confirms a protected hit on Dash")
+		check(not game.combat.hostile_projectiles[0].active and not game.combat.hostile_projectiles[1].active, "parried shots return to the pool")
+		game.pause_run()
+		game._physics_process(4.0)
+		check(game.player.parry_feedback == 0.85 and game.player.dash_cooldown == 1.5, "pause freezes parry feedback and cooldown")
+		game.resume_run()
+		game.combat.fire(game.player.position + Vector3.RIGHT, Vector3.LEFT, true, 10)
+		game._physics_process(0.01)
+		check(game.player.parries == 1 and is_equal_approx(game.player.dash_cooldown, 1.49), "a second collision later in the dash cannot stack")
+		for i in range(91):
+			game._physics_process(0.01)
+		game._process(0.01)
+		check(not game.ui.dash_button.text.contains("PARRY") and game.player.dash_cooldown > 0.0, "temporary confirmation returns to countdown")
+		game.start_run()
+		await settle()
+		check(game.player.parries == 0 and game.player.parry_feedback == 0.0, "redeployment clears parry state")
+		game.combat.fire(Vector3.ZERO, Vector3.RIGHT, true, 10)
+		game._physics_process(0.01)
+		game.combat.fire(Vector3.ZERO, Vector3.RIGHT, true, 10)
+		game._physics_process(0.01)
+		check(game.player.health.shield == shield - 10.0 and game.player.parries == 0, "an ordinary hit and post-hit protection earn no parry")
+		touch(1, true, point)
+		game._physics_process(0.01)
+		touch(1, false, point)
+		for i in range(19):
+			game._physics_process(0.01)
+		game.combat.fire(game.player.position, Vector3.RIGHT, true, 10)
+		game._physics_process(0.01)
+		check(game.player.dash_time == 0.0 and game.player.health.invulnerable > 0 and game.player.parries == 0, "late shot during protection cannot trigger a parry")
+		for i in range(145):
+			game._physics_process(1.0 / 60.0)
+		game.save.data["settings"]["flashes"] = false
+		touch(1, true, point)
+		game.combat.fire(game.player.position, Vector3.RIGHT, true, 10)
+		game._physics_process(0.01)
+		touch(1, false, point)
+		check(game.player.parries == 1 and game.player.dash_cooldown == 1.5, "new dash re-arms the refund even with flashes disabled")
+		game.save.data["settings"]["flashes"] = true
+
 	# Desktop mouse, keyboard and controller retain their existing input paths.
 	var point: Vector2 = game.ui.dash_button.get_global_rect().get_center()
 	var count: int = signals_seen

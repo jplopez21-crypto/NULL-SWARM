@@ -28,6 +28,7 @@ func _ready() -> void:
 	for spec in [["fire", 460.0, 0.07], ["hit", 170.0, 0.08], ["level", 720.0, 0.35], ["damage", 65.0, 0.25], ["shield", 880.0, 0.12], ["ui", 520.0, 0.08], ["dash", 300.0, 0.16], ["orbit", 260.0, 0.10], ["arc", 1120.0, 0.15], ["rail", 85.0, 0.3], ["singularity", 140.0, 0.32], ["thermal", 52.0, 0.32], ["drone", 680.0, 0.06]]:
 		sounds[spec[0]] = tone(spec[1], spec[2])
 	sounds["kill"] = destruction_crunch()
+	sounds["parry"] = parry_chime()
 	memory_voice = AudioStreamPlayer.new()
 	memory_voice.bus = "SFX"
 	memory_voice.volume_db = -18.0
@@ -67,6 +68,24 @@ func tone(hz: float, duration: float, ambient: bool = false) -> AudioStreamWAV:
 	result.data = bytes
 	return result
 
+# A rising fifth contrasts with the falling dash sound. Synthesize once at startup.
+func parry_chime() -> AudioStreamWAV:
+	var result := AudioStreamWAV.new()
+	result.format = AudioStreamWAV.FORMAT_16_BITS
+	result.mix_rate = 22050
+	var bytes := PackedByteArray()
+	var count := int(result.mix_rate * 0.21)
+	bytes.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / result.mix_rate
+		var fade := clampf((0.21 - t) * 60.0, 0.0, 1.0)
+		var sample := sin(TAU * 740.0 * t) * exp(-29.0 * t)
+		var echo_time := maxf(0.0, t - 0.048)
+		sample += sin(TAU * 1110.0 * echo_time) * exp(-19.0 * echo_time)
+		bytes.encode_s16(i * 2, roundi(sample * fade * minf(t * 250.0, 1.0) * 11500))
+	result.data = bytes
+	return result
+
 func play(id: String, bus: String = "SFX") -> void:
 	var now: int = Time.get_ticks_msec()
 	if now - int(last_played.get(id, -1000)) < 65:
@@ -76,7 +95,7 @@ func play(id: String, bus: String = "SFX") -> void:
 		return
 	# Keep the existing random-draw budget even when a saturated pool drops a cue.
 	var pitch: float = randf_range(0.94, 1.06)
-	var priority: bool = bus == "UI" or id in ["damage", "shield", "level", "dash"]
+	var priority: bool = bus == "UI" or id in ["damage", "shield", "level", "dash", "parry"]
 	var voice: AudioStreamPlayer = null
 	if priority:
 		for i in range(maxi(0, voices.size() - PRIORITY_VOICES), voices.size()):

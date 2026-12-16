@@ -1157,7 +1157,7 @@ func _checkpoint_progress() -> void:
 			ui.toast("STARTING KIT UNLOCKED", Research.KITS[id]["title"] + " // AVAILABLE IN THE FOUNDRY", Color("ffe39b"))
 
 func show_results() -> void:
-	ui.show_results(result_won, combat.director.elapsed, combat.kills, progress.level, pickups.total_collected, int(save.data["ledger"].get("awarded", 0)), int(save.data["salvage"]), combat.damage_by_weapon, run_unlocks, result_aborted)
+	ui.show_results(result_won, combat.director.elapsed, combat.kills, progress.level, pickups.total_collected, int(save.data["ledger"].get("awarded", 0)), int(save.data["salvage"]), combat.damage_by_weapon, run_unlocks, result_aborted, player.parries)
 
 func open_run_analysis() -> void:
 	if state != State.RESULTS or not is_instance_valid(combat):

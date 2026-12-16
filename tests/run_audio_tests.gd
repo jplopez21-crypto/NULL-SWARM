@@ -17,6 +17,14 @@ func check(ok: bool, message: String) -> void:
 
 func run() -> void:
 	var builder := SwarmAudio.new()
+	var chime := builder.parry_chime()
+	var chime_pcm := chime.data
+	var chime_peak := 0
+	for index in range(0, chime_pcm.size(), 2):
+		chime_peak = maxi(chime_peak, absi(chime_pcm.decode_s16(index)))
+	check(chime.mix_rate == 22050 and chime_pcm.size() == 9260 and chime_peak > 5000 and chime_peak < 24000, "parry chime is short and has headroom")
+	check(chime_pcm.decode_s16(0) == 0 and absi(chime_pcm.decode_s16(chime_pcm.size() - 2)) < 5, "parry chime has quiet edges")
+	chime = null
 	var music: AudioStreamWAV = builder.score_loop()
 	watch_resource(music)
 	var frames: int = music.data.size() / 2

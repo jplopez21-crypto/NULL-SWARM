@@ -5,6 +5,7 @@ const MODEL = preload("res://effects/operative_model.gd")
 const DASH_COOLDOWN: float = 2.5
 const DASH_DURATION: float = 0.18
 const DASH_PROTECTION: float = 0.24
+const PARRY_REFUND: float = 1.0
 const DASH_SPEED: float = 27.0
 var hit_ring: MeshInstance3D
 var hit_feedback_time: float = 0.0
@@ -14,6 +15,9 @@ var walk_multiplier: float = 1.0
 var magnet: float = 2.6
 var dash_cooldown: float = 0.0
 var dash_time: float = 0.0
+var parries: int = 0
+var parry_feedback: float = 0.0
+var parry_available: bool = false
 var direction := Vector3(0, 0, -1)
 var body: Node3D
 var gun: Node3D
@@ -44,12 +48,14 @@ func tick(delta: float, movement: Vector2, dash: bool) -> bool:
 	body.position.y = absf(sin(stride)) * 0.06 * movement.length()
 	body.rotation.z = lerpf(body.rotation.z, -movement.x * 0.08, 0.2)
 	dash_cooldown = maxf(0.0, dash_cooldown - delta)
+	parry_feedback = maxf(0.0, parry_feedback - delta)
 	dash_time = maxf(0.0, dash_time - delta)
 	var moving := Vector3(movement.x, 0, movement.y)
 	if moving.length_squared() > 0.01:
 		direction = moving.normalized()
 	var dashed := false
 	if dash and dash_cooldown <= 0.0:
+		parry_available = true
 		dash_time = DASH_DURATION
 		dash_cooldown = DASH_COOLDOWN
 		health.invulnerable = maxf(health.invulnerable, DASH_PROTECTION)
@@ -64,6 +70,17 @@ func tick(delta: float, movement: Vector2, dash: bool) -> bool:
 	var expansion: float = 1.0 + (1.0 - hit_feedback_time / 0.35) * 0.4
 	hit_ring.scale = Vector3(expansion, 0.5, expansion)
 	return dashed
+
+# Only an actual projectile intersection during dash motion can earn a refund.
+# The short protection tail and invulnerability after ordinary damage do not count.
+func parry_projectile() -> bool:
+	if dash_time <= 0.0 or not parry_available or health.current <= 0.0:
+		return false
+	parry_available = false
+	dash_cooldown = maxf(0.0, dash_cooldown - PARRY_REFUND)
+	parry_feedback = 0.85
+	parries += 1
+	return true
 
 func effective_speed() -> float:
 	return speed * walk_multiplier

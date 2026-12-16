@@ -1,4 +1,4 @@
-# NULL//SWARM 0.6.1 • 2026-12-15
+# NULL//SWARM 0.6.2 • 2026-12-15
 
 Work continues on `development/android-validation` (PR #1). Main still contains 0.5. Earlier checkpoint history is in Git at deb7818.
 
@@ -10,6 +10,12 @@ Work continues on `development/android-validation` (PR #1). Main still contains 
 - Fixed hits near the Architect's edge and kills after fatal boss impacts. Reduced redundant enemy transforms, pickup calculations and hidden HUD work.
 - Android caps rendering at 60 FPS. Low/medium target 720/900 vertical pixels for 3D on the S23 Ultra, high uses native resolution. UI remains full resolution.
 - QA bots now respect disabled rerolls and fail early if stalled. Navigation and scoring remain unchanged. Old holdout seeds are regression cases.
+
+## 0.6.2 checkpoint
+
+- Dash through a hostile projectile to parry. The first interception during movement refunds 1 s of the 2.5 s cooldown. Damage protection after the dash earns nothing. Count and time saved appear in results.
+- Typed grid queries and fewer exclusion lookups kept all six Engineer stress fingerprints identical before adding parry. In the paired 600-enemy cases, CPU p95 fell from 20.9/22.0 to 17.1/15.3 ms (low/high). Headless, single paired run, no GPU. Reproduce with `godot --headless --script tests/run_benchmark.gd -- --engineer-stress --phase-profile`.
+- 135 touch/dash checks, 61 audio checks and 137 Python tests passed. Full Android validation pending.
 
 ## 0.6.1 checkpoint
 
