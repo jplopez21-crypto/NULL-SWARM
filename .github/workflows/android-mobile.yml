@@ -85,11 +85,7 @@ jobs:
         run: |
           test -e /dev/kvm || { echo 'EMULATOR_BLOCKED: /dev/kvm is unavailable'; exit 1; }
           sudo chmod 666 /dev/kvm
-          python3 - <<'PYSDK'
-          import os, subprocess
-          sdk = os.path.join(os.environ['ANDROID_HOME'], 'cmdline-tools/latest/bin/sdkmanager')
-          subprocess.run([sdk, 'system-images;android-35;google_apis;x86_64'], input='y\n'*100, text=True, check=True, timeout=900)
-          PYSDK
+          python3 tools/install_emulator_image.py
           curl --fail --location --retry 3 -o /tmp/emulator.zip https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip
           printf '%s  %s\n' 'a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26' /tmp/emulator.zip | sha256sum --check -
           unzip -q /tmp/emulator.zip -d /tmp/null-swarm-pinned-emulator
