@@ -228,7 +228,12 @@ func run() -> void:
 		var disabled: Dictionary = await simulate(909, "halo", "vanguard", 180.0)
 		var enabled: Dictionary = await simulate(909, "halo", "vanguard", 180.0, "local", "cautious", "clean", false, true)
 		_check(fingerprint(disabled) == fingerprint(enabled), "diagnostics changed seeded gameplay or upgrade choices")
-		_check(fingerprint(disabled) == baseline["fingerprint"], "diagnostic replay differs from the previously accepted baseline")
+		# The accepted pre-parry replay has no parry counter. Verify the new
+		# field independently, retaining the original hash for all legacy data.
+		_check(disabled["parries"] == 2 and enabled["parries"] == 2, "expected two projectile parries in seed 909")
+		var legacy := disabled.duplicate(true)
+		legacy.erase("parries")
+		_check(fingerprint(legacy) == baseline["fingerprint"], "diagnostic replay differs from the previously accepted baseline")
 		var report := QAReport.metadata("diagnostic observation gameplay parity")
 		report.merge({"cases": [disabled, enabled], "fingerprint": fingerprint(disabled), "diagnostic_observations": diagnostic_observations, "failures": failures,
 			"limits": "Synthetic supplied 60FPS forces sampler execution during the seeded normal-rules replay; not a rendered/device FPS measurement or human balance test."})
